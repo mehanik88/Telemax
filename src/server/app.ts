@@ -323,6 +323,7 @@ const maxProxy: MaxProxyControl = {
   },
   async apply(url) {
     const wanted = url?.trim() || null;
+    if (process.env.TELEMAX_SECURE_NETWORK === '1') return { ok: false, text: 'Изменение прокси отключено в защищённом режиме.' };
     if (wanted) {
       const why = proxyUrlProblem(wanted);
       if (why) return { ok: false, text: `⚠️ Не сохранил: ${why}.` };
