@@ -21,6 +21,7 @@ services:
       RELAY: admins
       LOG_LEVEL: error
       STICKERS: slim
+      HISTORY_LIMIT: ${TELEMAX_HISTORY_LIMIT:-300}
     volumes:
       - state:/app/.data
     user: '1000:1000'
@@ -29,7 +30,9 @@ services:
     cap_drop:
       - ALL
     pids_limit: 256
-    mem_limit: 768m
+    mem_limit: ${TELEMAX_MEMORY_LIMIT:-768m}
+    cpus: ${TELEMAX_CPU_LIMIT:-1.0}
+    memswap_limit: ${TELEMAX_SWAP_LIMIT:-768m}
     logging:
       driver: json-file
       options:
