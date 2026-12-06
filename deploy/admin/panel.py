@@ -71,6 +71,13 @@ class Registry:
             raise ValueError("Unknown action")
         # No shell, no user-controlled flags, no inherited COMPOSE_* or tenant variables.
         env = {k:v for k,v in os.environ.items() if k in ("PATH","HOME","XDG_RUNTIME_DIR","DOCKER_HOST","DOCKER_CONTEXT")}
+        if os.environ.get("TELEMAX_LOW_RESOURCE") == "1":
+            env.update(TELEMAX_MEMORY_LIMIT="256m", TELEMAX_SWAP_LIMIT="256m", TELEMAX_CPU_LIMIT="0.35", TELEMAX_HISTORY_LIMIT="30")
+            if action == "start":
+                # Refuse a second active bridge on a small VPS, including manually started projects.
+                active = subprocess.run(["docker","ps","--filter","label=com.docker.compose.service=bridge","--format","{{.Label \"com.docker.compose.project\"}}"], env=env, capture_output=True, text=True, timeout=15, check=True)
+                if any(p and p != "telemax-"+name for p in active.stdout.splitlines()):
+                    raise ValueError("Low-resource mode allows only one active bridge")
         result = subprocess.run(["docker","compose","-f",str(ROOT/"deploy/secure.compose.yml"),"--env-file",str(self.path(name)),"-p","telemax-"+name,*actions[action]], cwd=ROOT, env=env, capture_output=True, text=True, timeout=90, check=True)
         if action == "remove":
             # Keep config and key reserved with the volume: never reuse a tenant name.
