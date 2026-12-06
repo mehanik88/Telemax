@@ -52,6 +52,7 @@ export function setMaxProxyOverride(url: string | null): void {
 
 /** The proxy in force: the panel's setting, else MAX_PROXY; '' means direct. */
 export function getMaxProxy(env: NodeJS.ProcessEnv = process.env): string {
+  if (env.TELEMAX_SECURE_NETWORK === '1') return '';
   return fromPanel ?? (env.MAX_PROXY ?? '').trim();
 }
 
