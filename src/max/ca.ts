@@ -117,16 +117,16 @@ export function extraMaxHostSuffixes(env: NodeJS.ProcessEnv = process.env): stri
     .filter((s) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(s));
 }
 
-export function isMaxHost(url: string, env: NodeJS.ProcessEnv = process.env): boolean {
+export function isMaxHost(url: string, _env: NodeJS.ProcessEnv = process.env): boolean {
   let u: URL;
   try {
     u = new URL(url);
   } catch {
     return false;
   }
-  if (u.protocol !== 'https:') return false;
+  if (u.protocol !== 'https:' || u.username || u.password || (u.port && u.port !== '443')) return false;
   const host = u.hostname.toLowerCase();
-  return [...MAX_HOST_SUFFIXES, ...extraMaxHostSuffixes(env)].some((s) => host === s || host.endsWith(`.${s}`));
+  return MAX_HOST_SUFFIXES.some((s) => host === s || host.endsWith(`.${s}`));
 }
 
 /**
@@ -135,8 +135,8 @@ export function isMaxHost(url: string, env: NodeJS.ProcessEnv = process.env): bo
  * before — a missing domain must not cost every install its photos and files (the photo outage of
  * October 2026 was exactly that kind of surprise). Exported for tests.
  */
-export function maxHostCheckMode(env: NodeJS.ProcessEnv = process.env): 'warn' | 'enforce' {
-  return (env.MAX_HOST_CHECK ?? '').trim().toLowerCase() === 'enforce' ? 'enforce' : 'warn';
+export function maxHostCheckMode(_env: NodeJS.ProcessEnv = process.env): 'warn' | 'enforce' {
+  return 'enforce';
 }
 
 /** Hosts already named in the log in warn mode — one line per host, not one per file. */
