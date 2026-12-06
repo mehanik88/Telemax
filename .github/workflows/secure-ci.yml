@@ -34,7 +34,7 @@ jobs:
           path: telemax-secure-linux-amd64.tar.gz
           retention-days: 1
 
-      - run: bash -n deploy/install.sh
+      - run: bash -n deploy/install.sh && bash -n deploy/backup.sh && bash -n deploy/test-isolation.sh
       - run: python3 -m py_compile deploy/admin/panel.py
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'mehanik88/Telemax'
