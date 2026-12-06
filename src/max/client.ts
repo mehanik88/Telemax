@@ -1,3 +1,4 @@
+import { publicLookup } from '../security/network.js';
 import { allowsMaxOperation } from '../security/policy.js';
 import tls from 'node:tls';
 import type net from 'node:net';
@@ -395,6 +396,7 @@ export class MaxClient extends EventEmitter {
       rejectUnauthorized: true, // never off: this socket carries the session token
       ca: MAX_TLS_CA,
       autoSelectFamily: true,
+      ...(process.env.TELEMAX_SECURE_NETWORK === '1' ? { lookup: publicLookup } : {}),
     };
     const generation = ++this.connectGeneration;
     const proxy = getMaxProxy();
