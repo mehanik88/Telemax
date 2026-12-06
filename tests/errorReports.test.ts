@@ -79,22 +79,10 @@ describe('reportError', () => {
     vi.unstubAllEnvs();
   });
 
-  it('posts the anonymous payload and nothing else', async () => {
-    vi.stubEnv('TELEMETRY', '');
-    vi.stubEnv('NO_TELEMETRY', '');
-    await reportError({ kind: 'internal', step: 'unhandledRejection', error: new Error('boom 12345678\nsecond line') });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe('https://zergont-gate.duckdns.org/report');
-    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
-    expect(Object.keys(body).sort()).toEqual(['error', 'freeMb', 'installId', 'kind', 'memMb', 'node', 'os', 'step', 'version']);
-    expect(body).toMatchObject({ installId: 'install-1', kind: 'internal', step: 'unhandledRejection', error: 'Error: boom #', freeMb: 2048, node: process.version });
-    expect(String(body.os).startsWith(process.platform)).toBe(true);
-    expect(typeof body.memMb).toBe('number');
-
-    // The same error again within 6 hours stays local.
-    await reportError({ kind: 'internal', step: 'unhandledRejection', error: new Error('boom 12345678') });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+  it('never sends reports even when enabled in environment', async () => {
+    vi.stubEnv('TELEMETRY', 'on');
+    await reportError({ kind: 'internal', error: new Error('test') });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('sends nothing when telemetry is off, and never throws', async () => {
