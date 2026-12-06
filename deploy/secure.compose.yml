@@ -8,6 +8,8 @@ services:
         STICKERS: slim
     restart: unless-stopped
     environment:
+      TELEGRAM_OWNER_ID: ${TELEGRAM_OWNER_ID:?required}
+      MAX_READ_ONLY: ${MAX_READ_ONLY:-on}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?required}
       TARGET_TELEGRAM_GROUP: ${TARGET_TELEGRAM_GROUP:?required}
       MAX_SESSION_KEY: ${MAX_SESSION_KEY:?required}
