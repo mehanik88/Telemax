@@ -41,6 +41,8 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY --from=build /app/dist ./dist
 COPY entrypoint.sh ./
+# Seed the named volume with ownership matching the unprivileged bridge.
+RUN install -d -m 0700 -o node -g node /app/.data && touch /app/.data/.keep && chown node:node /app/.data/.keep
 # The release version (src/bridge/version.ts) — kept out of package.json, so the npm layers above
 # stay cached from one release to the next.
 COPY VERSION ./
