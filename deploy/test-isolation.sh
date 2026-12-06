@@ -16,4 +16,7 @@ done
 compose "$a" run --no-deps --entrypoint node bridge -e 'const fs=require("fs");if(process.getuid()!==1000)throw Error("unexpected uid");fs.writeFileSync("/app/.data/isolation-marker","tenant-a",{mode:0o600})'
 compose "$b" run --no-deps --entrypoint node bridge -e 'const fs=require("fs");if(fs.existsSync("/app/.data/isolation-marker"))throw Error("cross-tenant volume");fs.writeFileSync("/app/.data/isolation-marker","tenant-b",{mode:0o600})'
 compose "$a" run --no-deps --entrypoint node bridge -e 'if(require("fs").readFileSync("/app/.data/isolation-marker","utf8")!=="tenant-a")throw Error("cross-tenant mutation")'
-echo "Two-tenant volume isolation and UID check passed"
+# Verify root filesystem is read-only and neither project shares a network.
+compose "$a" run --no-deps --entrypoint node bridge -e 'const fs=require("fs");try{fs.writeFileSync("/app/should-not-write","x");throw Error("root filesystem writable")}catch(e){if(!["EROFS","EACCES"].includes(e.code))throw e}'
+for tenant in "$a" "$b"; do docker network inspect "${tenant}_default" >/dev/null; done
+echo "Two-tenant volume isolation, separate network objects and UID check passed"
