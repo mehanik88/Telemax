@@ -29,6 +29,7 @@ export interface IncomingCopy {
 }
 
 export interface BroadcastDeps {
+  disabled?: boolean;
   bot: Telegraf;
   targetGroupId: string;
   store: BroadcastStore;
@@ -178,6 +179,12 @@ type CopyLink = { broadcastId: string; targetChatId: number; ids: number[]; anch
 type PickRequest = { maxChatId: string; requesterId: number; at: number };
 
 export function createBroadcasts(deps: BroadcastDeps): Broadcasts {
+  if (deps.disabled) return {
+    copyIncoming: () => {}, copyOwner: () => {}, copyEdit: () => {}, copyDelete: () => {},
+    isTarget: async () => false, retarget: async () => 0,
+    onTargetUpdate: async () => {}, handlePrivate: async () => false,
+    handleChat: async () => false, register: () => {},
+  };
   const { bot, targetGroupId, store } = deps;
   /** `${maxChatId}:${maxMessageId}` → the copies of that message in every broadcast. */
   const copies = new Map<string, CopyLink[]>();
