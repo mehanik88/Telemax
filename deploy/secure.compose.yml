@@ -2,6 +2,7 @@
 # This is a preliminary deployment profile, not a fully audited application.
 services:
   bridge:
+    image: telemax-secure:local
     build:
       context: ..
       args:
