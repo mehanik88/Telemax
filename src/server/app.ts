@@ -1,3 +1,4 @@
+import { allowTelegramUpdate, validOwnerId } from '../security/policy.js';
 import dns from 'node:dns';
 import { Telegraf } from 'telegraf';
 import path from 'node:path';
@@ -65,7 +66,11 @@ process.on('uncaughtException', (err) => {
 const sessionStore = new SessionStore();
 const chatMapStore = new ChatMapStore();
 const settingsStore = new SettingsStore();
-const max = new MaxClient({ host: config.maxHost, sni: config.maxSni });
+const ownerId = (process.env.TELEGRAM_OWNER_ID ?? '').trim();
+if (config.telegramEnabled && (!validOwnerId(ownerId) || !/^-[1-9]\d+$/.test(config.targetTelegramGroup))) {
+  throw new Error('Secure bridge requires TELEGRAM_OWNER_ID and a negative TARGET_TELEGRAM_GROUP');
+}
+const max = new MaxClient({ host: config.maxHost, sni: config.maxSni, readOnly: process.env.MAX_READ_ONLY !== 'off' });
 
 let bot: Telegraf | null = null;
 let chatSync: ChatCatchUp | null = null;
@@ -436,6 +441,10 @@ async function startServer(): Promise<void> {
   if (config.telegramEnabled) {
     bot = createBotSafely(config.telegramBotToken);
     if (bot) {
+      bot.use(async (ctx, next) => {
+        if (!allowTelegramUpdate(ownerId, config.targetTelegramGroup, ctx.from?.id, ctx.chat?.id, ctx.chat?.type)) return;
+        return next();
+      });
       // Without this, telegraf's default handler rethrows a handler error (or its 90 s
       // handlerTimeout), which stops the polling loop until retryTelegramLaunch restarts it, sets
       // process.exitCode = 1 and console.error()s the raw update — with a /login DM step in it,
