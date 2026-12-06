@@ -1,3 +1,4 @@
+import { allowsMaxOperation } from '../security/policy.js';
 import tls from 'node:tls';
 import type net from 'node:net';
 import { EventEmitter } from 'node:events';
@@ -101,6 +102,7 @@ export interface MaxHistoryMessage {
 // The port, the INIT user agent and the ping interval are fixed (constants below), and the
 // server's TLS certificate is always verified.
 export interface MaxClientOptions {
+  readOnly?: boolean;
   host?: string;
   sni?: string;
   /**
@@ -356,8 +358,11 @@ export class MaxClient extends EventEmitter {
   // them, and a lost socket fails them all at once (failPending).
   private readonly pending = new Map<number, Set<PendingWait>>();
 
+  private readonly readOnly: boolean;
+
   constructor(options: MaxClientOptions = {}) {
     super();
+    this.readOnly = options.readOnly ?? false;
     this.on('message', (event: MaxMessageEvent) => this.dispatch(event));
     this.deviceId_ = options.deviceId ?? randomDeviceId();
     this.opts = {
@@ -717,6 +722,7 @@ export class MaxClient extends EventEmitter {
   }
 
   send(opcode: number, payload?: unknown): void {
+    if (!allowsMaxOperation(opcode, this.readOnly)) throw new Error('MAX operation blocked by read-only policy');
     if (!this.socket || (!this.authed && !PRE_LOGIN_OPCODES.has(opcode))) throw new Error('MaxClient.send called while not connected');
     const payloadBuf = payload === undefined || payload === null ? Buffer.alloc(0) : pack(payload);
     const frame = encodeFrame(this.seq, opcode, payloadBuf);
