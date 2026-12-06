@@ -3,7 +3,6 @@ import { BugReportStore } from '../store/bugReportStore.js';
 import { createLogger } from '../logger.js';
 import { truncateUtf16 } from './text.js';
 import { isThreadNotFound } from './transient.js';
-import { parseEnvBool } from '../env.js';
 
 const logger = createLogger('bugreport');
 
@@ -14,10 +13,7 @@ export const BUGREPORT_BOT_HANDLE = 'TelemaxSvv_bot';
 
 /** The inbox is ON where BUGREPORT_INBOX is set to anything but an off value (0/false/off/no —
  * parseEnvBool); unset or empty means off. Exported for tests. */
-export function isBugReportInboxEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  const raw = env.BUGREPORT_INBOX;
-  return !!raw?.trim() && parseEnvBool(raw) !== false;
-}
+export function isBugReportInboxEnabled(_env: NodeJS.ProcessEnv = process.env): boolean { return false; }
 
 /** The bot's profile description where the inbox is on — shown to anyone who opens the bot before
  * /start. The bridge's own description («Мост MAX ↔ Telegram…» + its commands) made people take the
@@ -123,7 +119,7 @@ export function createBugReports(deps: BugReportsDeps): BugReports {
     if (!msg || msg.message_id == null) return; // service update (block/unblock), callback, edit — nothing to relay
     // Disabled on this deployment → redirect to the maintainer's bug-report bot.
     if (!enabled) {
-      await ctx.reply(`🐞 Это Telemax. По багам и вопросам пишите: https://t.me/${BUGREPORT_BOT_HANDLE}`).catch(() => {});
+      return;
       return;
     }
     if (msg.text?.startsWith('/start')) {
