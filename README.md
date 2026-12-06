@@ -66,6 +66,7 @@ ssh -N -L 8787:127.0.0.1:8787 user@server
 - [Развёртывание](deploy/README.md)
 - [Панель администратора](deploy/admin/README.md)
 - [Безопасность](SECURITY.md)
+- [Проверка перед первым аккаунтом и зашифрованные резервные копии](deploy/PREFLIGHT.md)
 - [Разработка](DEVELOPMENT.md)
 - [История версий](CHANGELOG.md)
 
