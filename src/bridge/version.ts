@@ -1,22 +1,12 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseEnvBool } from '../env.js';
 import { createLogger } from '../logger.js';
 
 const logger = createLogger('version');
 
-const REPO = 'Trollobot/Telemax';
+const REPO = 'mehanik88/Telemax';
 const GITHUB_API_TIMEOUT_MS = 8000;
-/** Self-hosted fallback mirror, used only when GitHub's API is unreachable/blocked (e.g. the
- * account gets flagged, or GitHub is filtered on the install's network). Overridable via env so
- * the mirror can move without a code change. Serves `/latest.json` (version manifest) and
- * `/Telemax.git` (a read-only git mirror that update.sh falls back to). MIRROR_BASE_URL=off (0/false/no)
- * turns the fallback off: the version check then talks to GitHub only. */
-// Read when used, not at import: app.ts imports this module before config.ts loads .env.
-const mirrorBaseUrl = (): string =>
-  parseEnvBool(process.env.MIRROR_BASE_URL) === false ? '' : (process.env.MIRROR_BASE_URL || 'https://zergont-gate.duckdns.org').replace(/\/+$/, '');
-
 export interface LatestVersionInfo {
   /** Git tag on GitHub, e.g. "v0.3.2". */
   tag: string;
@@ -171,40 +161,6 @@ async function fetchChangelogFromGitHub(tag: string): Promise<Record<string, str
   }
 }
 
-/** Latest version from the self-hosted mirror's `/latest.json`, used only as a fallback when
- * GitHub's tags API can't be reached. `changelog` is the newest release's notes; `changelogs` maps
- * version -> notes for the last several releases so an install several versions behind can still be
- * shown EVERY skipped version's changes (the GitHub compare API does this dynamically, but the
- * mirror is static — hence the per-version map that checkVersion assembles against `current`). */
-async function fetchLatestFromMirror(): Promise<
-  (LatestVersionInfo & { changelog: string[]; changelogs: Record<string, string[]> }) | null
-> {
-  try {
-    const res = await fetch(`${mirrorBaseUrl()}/latest.json`, { signal: AbortSignal.timeout(GITHUB_API_TIMEOUT_MS) });
-    if (!res.ok) {
-      logger.error(`Mirror /latest.json returned ${res.status} ${res.statusText}`);
-      return null;
-    }
-    const payload = (await res.json()) as { tag?: unknown; version?: unknown; changelog?: unknown; changelogs?: unknown };
-    if (typeof payload.tag !== 'string' || typeof payload.version !== 'string') return null;
-    const v = parseSemver(payload.version);
-    if (!v) return null;
-    const changelog = Array.isArray(payload.changelog)
-      ? payload.changelog.filter((x): x is string => typeof x === 'string')
-      : [];
-    const changelogs: Record<string, string[]> = {};
-    if (payload.changelogs && typeof payload.changelogs === 'object') {
-      for (const [ver, notes] of Object.entries(payload.changelogs as Record<string, unknown>)) {
-        if (Array.isArray(notes)) changelogs[ver] = notes.filter((x): x is string => typeof x === 'string');
-      }
-    }
-    return { tag: payload.tag, version: v.join('.'), changelog, changelogs };
-  } catch (err) {
-    logger.error('Failed to fetch latest from mirror', err);
-    return null;
-  }
-}
-
 /** Flattens a per-version changelog map into a single newest-first list of every release
  * strictly newer than `current` — so a multi-version jump shows all skipped versions' notes, not
  * just the latest. Shared by the GitHub (CHANGELOG.md) and mirror (latest.json) paths. Falls back
@@ -240,15 +196,6 @@ export async function checkVersion(): Promise<VersionStatus> {
     const updateAvailable = isNewerVersion(ghLatest.version, current);
     const changelog = updateAvailable ? assembleChangelog(await fetchChangelogFromGitHub(ghLatest.tag), current, []) : [];
     return { current, latest: ghLatest, updateAvailable, changelog };
-  }
-
-  // Fallback: self-hosted mirror (GitHub blocked/down/flagged) — it already carries the notes.
-  const mirror = mirrorBaseUrl() ? await fetchLatestFromMirror() : null;
-  if (mirror) {
-    logger.info(`GitHub unreachable — using mirror for version check (latest ${mirror.tag})`);
-    const updateAvailable = isNewerVersion(mirror.version, current);
-    const changelog = updateAvailable ? assembleChangelog(mirror.changelogs, current, mirror.changelog) : [];
-    return { current, latest: { tag: mirror.tag, version: mirror.version }, updateAvailable, changelog };
   }
 
   return { current, latest: null, updateAvailable: false, changelog: [] };
