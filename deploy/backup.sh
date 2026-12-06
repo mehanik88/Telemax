@@ -15,6 +15,6 @@ docker volume inspect "$volume" >/dev/null
 # Use the existing tested image, not an external backup image.
 tmp=$(mktemp -- "${output}.XXXXXX")
 trap 'rm -f -- "$tmp"' EXIT
-docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user 0:0 -v "$volume:/backup/state:ro" --mount "type=bind,src=$(realpath "$config"),dst=/backup/tenant.env,readonly" --entrypoint tar telemax-secure:local -C /backup -cf - tenant.env state | age -r "$recipient" -o "$tmp"
+docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user 0:0 -v "$volume:/backup/state:ro" --mount "type=bind,src=$(realpath "$config"),dst=/backup/tenant.env,readonly" --entrypoint tar telemax-secure:local -C /backup -cf - tenant.env state | age -r "$recipient" > "$tmp"
 ln -- "$tmp" "$output"
 echo "Encrypted backup created"
