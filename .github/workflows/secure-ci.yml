@@ -26,3 +26,37 @@ jobs:
       - run: npm run build
       - run: npm audit --omit=dev --audit-level=high
       - run: docker build --build-arg STICKERS=slim -t telemax-secure:ci .
+
+      - run: bash -n deploy/install.sh
+      - run: python3 -m py_compile deploy/admin/panel.py
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'mehanik88/Telemax'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: secure-release-main
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Publish tested source as prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$latest" != "$GITHUB_SHA" ]]; then
+            echo "Skipping superseded commit"
+            exit 0
+          fi
+          version=$(cat VERSION)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]
+          tag="secure-v${version}-${GITHUB_SHA:0:12}"
+          if gh release view "$tag" >/dev/null 2>&1; then exit 0; fi
+          git archive --format=tar.gz --prefix=Telemax-Secure/ -o telemax-secure.tar.gz "$GITHUB_SHA"
+          sha256sum telemax-secure.tar.gz > SHA256SUMS
+          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "Telemax Secure $version (${GITHUB_SHA:0:12})" --notes "Automated tested source snapshot. Experimental; not audited for production use. See CHANGELOG.md and SECURITY.md." telemax-secure.tar.gz SHA256SUMS
