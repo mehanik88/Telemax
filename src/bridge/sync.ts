@@ -2007,6 +2007,7 @@ export function wireBridge({
   const maxAuth = createMaxAuthFlow({ targetGroupId, auth });
   // «Трансляция» (broadcast.ts): new messages of a MAX chat copied into Telegram groups and channels.
   const broadcasts = createBroadcasts({
+    disabled: true,
     bot,
     targetGroupId,
     store: new BroadcastStore(),
@@ -3444,39 +3445,9 @@ export function wireBridge({
   }
 
   bot.action('tlmx_update', async (ctx) => {
-    // A fresh /version still shows a live «Обновить» button mid-update (the container isn't
-    // rebuilt yet). update-requested = queued for the host watcher; update-in-progress = update.sh
-    // is running. flock in update-watcher.sh is the hard backstop; this is the friendly heads-up.
-    // Pressed in the panel, the result keeps its «◀️ Назад» (keepPanelBack).
-    const back = keepPanelBack(ctx);
-    if ((await markerActive(UPDATE_REQUESTED_MARKER)) || (await markerActive(UPDATE_IN_PROGRESS_MARKER))) {
-      await ctx.answerCbQuery('Обновление уже идёт');
-      await ctx.editMessageText('⏳ Обновление уже запущено — дождитесь сообщения о завершении.', back).catch(() => {});
-      return;
-    }
-    // The portable Windows build (src/portable) has no updater yet: a new archive goes over the folder.
-    if (process.env.TELEMAX_PORTABLE) {
-      await ctx.answerCbQuery('Обновление — вручную');
-      await ctx.editMessageText(PORTABLE_UPDATE_TEXT, back).catch(() => {});
-      return;
-    }
-    // The marker is consumed only by the host dispatcher (absent when setup.sh ran without root):
-    // writing one nobody reads produced a cheerful «⏳ Обновление запрошено» and then nothing.
-    if (!(await watcherAlive())) {
-      await ctx.answerCbQuery('Автообновление не настроено');
-      await ctx
-        .editMessageText('⚠️ Автообновление на этом мосту не настроено — запрос некому выполнить.\nОбновите на сервере:  cd <каталог моста> && ./update.sh\n(автообновление ставится запуском ./setup.sh от root)', back)
-        .catch(() => {});
-      return;
-    }
-    await ctx.answerCbQuery('Обновление запрошено');
-    try {
-      await writeFile(UPDATE_REQUESTED_MARKER, new Date().toISOString(), 'utf8');
-      await ctx.editMessageText('⏳ Обновление запрошено — история переписки не затрагивается.', back);
-    } catch (err) {
-      logger.error('Failed to write update-requested marker', err);
-      await ctx.editMessageText('❌ Не удалось запросить обновление — смотрите логи контейнера.', back);
-    }
+    await ctx.answerCbQuery('Обновление только администратором сервера');
+    await ctx.editMessageText('Используйте проверенный релиз собственного форка на сервере.', keepPanelBack(ctx)).catch(() => {});
+
   });
 
   // A CALLBACK button of a MAX bot: the press goes to MAX in the owner's name — admins only (the
