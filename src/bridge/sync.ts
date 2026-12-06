@@ -1,3 +1,4 @@
+import { containsConfidential } from '../security/confidential.js';
 import path from 'node:path';
 import { parseEnvBool } from '../env.js';
 import { rm, stat, writeFile } from 'node:fs/promises';
@@ -1581,6 +1582,10 @@ export class ChatCatchUp {
       // Two strike counts per message, so a Telegram outage that fails text sends never degrades
       // the attachments of the message it happened to stop at: abortKey — downloads and attachment
       // sends (→ placeholders); textKey — preparation and text sends (→ the «не удалось перенести» note).
+      if (containsConfidential(msg)) {
+        await advance(msg.time);
+        continue;
+      }
       const abortKey = `${String(chatId)}:${String(msg.id ?? msg.time)}`;
       const textKey = `${abortKey}:text`;
       const lastTry = this.strikes.isLastTry(abortKey);
@@ -1588,6 +1593,10 @@ export class ChatCatchUp {
       let phase: 'prepare' | 'text' | 'attachments' = 'prepare';
       try {
         const forwarded = await resolveForwardContent(max, chats, msg.link, chatId, msg.id, profiles, myAccountId);
+        if (containsConfidential(forwarded)) {
+          await advance(msg.time);
+          continue;
+        }
         let text = forwarded ? forwarded.text : msg.text;
         const rawAttaches = forwarded ? forwarded.attaches : Array.isArray(msg.attaches) ? (msg.attaches as MaxAttachment[]) : [];
         const taken = takeKeyboard(rawAttaches, (await keyboardFromBot(rawAttaches, forwarded ? undefined : (msg as { sender?: unknown }).sender, max, profiles)) ? chatId : undefined);
@@ -2984,6 +2993,12 @@ export function wireBridge({
     if (forwarded) {
       text = forwarded.text;
       attaches = forwarded.attaches;
+    }
+    // Never relay known authentication messages, including nested quotes and resolved forwards.
+    if (containsConfidential(message) || containsConfidential(forwarded)) {
+      const existing = messageLinks.getByMax(chatId, message.id);
+      if (existing) await dropLinkedMessage(existing, 'Confidential message blocked');
+      return;
     }
     // The keyboard leaves the attaches here: it is no message of its own (see sendKeyboardAlone).
     const taken = takeKeyboard(attaches, (await keyboardFromBot(attaches, forwarded ? undefined : (message as { sender?: unknown }).sender, max, getContactProfiles())) ? chatId : undefined);
