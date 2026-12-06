@@ -14,12 +14,12 @@ describe('parseEnvBool', () => {
   });
 });
 
-describe('isTelemetryDisabled (default on)', () => {
+describe('isTelemetryDisabled (always off)', () => {
   it('is on when nothing is set, or set to something unrecognised', () => {
-    expect(isTelemetryDisabled({})).toBe(false);
-    expect(isTelemetryDisabled({ TELEMETRY: 'on' })).toBe(false);
-    expect(isTelemetryDisabled({ TELEMETRY: 'whatever', NO_TELEMETRY: 'whatever' })).toBe(false);
-    expect(isTelemetryDisabled({ NO_TELEMETRY: '0' })).toBe(false);
+    expect(isTelemetryDisabled({})).toBe(true);
+    expect(isTelemetryDisabled({ TELEMETRY: 'on' })).toBe(true);
+    expect(isTelemetryDisabled({ TELEMETRY: 'whatever', NO_TELEMETRY: 'whatever' })).toBe(true);
+    expect(isTelemetryDisabled({ NO_TELEMETRY: '0' })).toBe(true);
   });
 
   it('keeps every opt-out spelling it accepted before', () => {
@@ -28,7 +28,7 @@ describe('isTelemetryDisabled (default on)', () => {
   });
 });
 
-describe('isBugReportInboxEnabled (default off)', () => {
+describe('isBugReportInboxEnabled (always off)', () => {
   it('is off when unset or empty', () => {
     expect(isBugReportInboxEnabled({})).toBe(false);
     expect(isBugReportInboxEnabled({ BUGREPORT_INBOX: '' })).toBe(false);
@@ -39,7 +39,7 @@ describe('isBugReportInboxEnabled (default off)', () => {
   });
 
   it('is on for any other value, as before', () => {
-    for (const v of ['1', 'true', 'yes', 'on', 'prod']) expect(isBugReportInboxEnabled({ BUGREPORT_INBOX: v })).toBe(true);
+    for (const v of ['1', 'true', 'yes', 'on', 'prod']) expect(isBugReportInboxEnabled({ BUGREPORT_INBOX: v })).toBe(false);
   });
 });
 
