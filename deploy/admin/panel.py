@@ -1,5 +1,4 @@
 """Local-only administrator UI. Run on a trusted host via an SSH tunnel."""
-import hashlib
 import hmac
 import html
 import json
@@ -74,7 +73,8 @@ class Registry:
         env = {k:v for k,v in os.environ.items() if k in ("PATH","HOME","XDG_RUNTIME_DIR","DOCKER_HOST","DOCKER_CONTEXT")}
         result = subprocess.run(["docker","compose","-f",str(ROOT/"deploy/secure.compose.yml"),"--env-file",str(self.path(name)),"-p","telemax-"+name,*actions[action]], cwd=ROOT, env=env, capture_output=True, text=True, timeout=90, check=True)
         if action == "remove":
-            self.path(name).unlink()  # volume deliberately retained for recovery
+            # Keep config and key reserved with the volume: never reuse a tenant name.
+            pass
         if action == "status":
             try:
                 raw = result.stdout.strip()
@@ -114,7 +114,7 @@ def serve(registry, password):
             for name in registry.names():
                 try: state = registry.command(name,"status")
                 except Exception: state = "unavailable"
-                buttons = "".join(f'<button name="action" value="{a}">{label}</button>' for a,label in (("start","Запуск"),("stop","Стоп"),("restart","Перезапуск"),("remove","Удалить конфигурацию")))
+                buttons = "".join(f'<button name="action" value="{a}">{label}</button>' for a,label in (("start","Запуск"),("stop","Стоп"),("restart","Перезапуск"),("remove","Отключить")))
                 rows.append(f'<form method="post"><strong>{html.escape(name)}</strong> — {html.escape(state)}<input type="hidden" name="csrf" value="{csrf}"><input type="hidden" name="name" value="{name}">{buttons}</form>')
             self.respond(200, f'''<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Telemax Secure</title><style>body{{font:16px system-ui;max-width:760px;margin:32px auto;padding:16px;background:#f4f6fa;color:#172033}}form{{background:white;padding:16px;margin:12px 0;border-radius:12px}}input,select,button{{font:inherit;margin:5px;padding:8px;max-width:95%}}label{{display:block}}button{{cursor:pointer}}</style><h1>Telemax Secure</h1><p>Связки: {len(rows)}</p>{''.join(rows)}<h2>Добавить связку</h2><form method="post" autocomplete="off"><input type="hidden" name="csrf" value="{csrf}"><input type="hidden" name="action" value="add"><label>Имя <input name="name" required></label><label>Telegram ID владельца <input name="owner" required></label><label>Токен бота <input type="password" name="token" required></label><label>ID закрытой группы <input name="group" required></label><label>Режим <select name="mode"><option value="on">Только чтение</option><option value="off">Двусторонний</option></select></label><button>Добавить</button></form></html>''')
         def do_POST(self):
@@ -135,7 +135,12 @@ def serve(registry, password):
             except Exception:
                 return self.respond(400,'Операция не выполнена. Проверьте параметры или Docker. <a href="/">Назад</a>')
             self.respond(303,"",{"Location":"/"})
-    HTTPServer(("127.0.0.1",PORT),Handler).serve_forever()
+    class LocalServer(HTTPServer):
+        def get_request(self):
+            sock, addr = super().get_request()
+            sock.settimeout(10)
+            return sock, addr
+    LocalServer(("127.0.0.1",PORT),Handler).serve_forever()
 
 if __name__ == "__main__":
     os.umask(0o077)
