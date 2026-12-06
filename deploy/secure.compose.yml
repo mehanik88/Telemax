@@ -14,6 +14,7 @@ services:
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?required}
       TARGET_TELEGRAM_GROUP: ${TARGET_TELEGRAM_GROUP:?required}
       MAX_SESSION_KEY: ${MAX_SESSION_KEY:?required}
+      TELEMAX_SECURE_NETWORK: '1'
       TELEMETRY: "off"
       MIRROR_BASE_URL: "off"
       MAX_HOST_CHECK: enforce
@@ -27,6 +28,9 @@ services:
     user: '1000:1000'
     security_opt:
       - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
     cap_drop:
       - ALL
     pids_limit: 256
