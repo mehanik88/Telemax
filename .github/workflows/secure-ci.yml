@@ -27,6 +27,12 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
       - run: docker build --build-arg STICKERS=slim -t telemax-secure:local .
       - run: bash deploy/test-isolation.sh
+      - run: docker save telemax-secure:local | gzip -1 > telemax-secure-linux-amd64.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tested-docker-image
+          path: telemax-secure-linux-amd64.tar.gz
+          retention-days: 1
 
       - run: bash -n deploy/install.sh
       - run: python3 -m py_compile deploy/admin/panel.py
@@ -43,6 +49,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-docker-image
       - name: Publish tested source as prerelease
         env:
           GH_TOKEN: ${{ github.token }}
@@ -59,5 +68,5 @@ jobs:
           tag="secure-v${version}-${GITHUB_SHA:0:12}"
           if gh release view "$tag" >/dev/null 2>&1; then exit 0; fi
           git archive --format=tar.gz --prefix=Telemax-Secure/ -o telemax-secure.tar.gz "$GITHUB_SHA"
-          sha256sum telemax-secure.tar.gz > SHA256SUMS
-          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "Telemax Secure $version (${GITHUB_SHA:0:12})" --notes "Automated tested source snapshot. Experimental; not audited for production use. See CHANGELOG.md and SECURITY.md." telemax-secure.tar.gz SHA256SUMS
+          sha256sum telemax-secure.tar.gz telemax-secure-linux-amd64.tar.gz > SHA256SUMS
+          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "Telemax Secure $version (${GITHUB_SHA:0:12})" --notes "Automated tested source snapshot. Experimental; not audited for production use. See CHANGELOG.md and SECURITY.md." telemax-secure.tar.gz telemax-secure-linux-amd64.tar.gz SHA256SUMS
