@@ -1,3 +1,4 @@
+import { publicLookup } from '../security/network.js';
 /**
  * Scoped trust for MAX's TLS chain. MAX's certificates (*.oneme.ru and its CDN
  * hosts) chain through Russia's state CA (Минцифры "Russian Trusted Root/Sub CA"),
@@ -77,7 +78,7 @@ function dispatcherFor(kind: 'normal' | 'big'): Agent {
   // Gigabyte transfers (fileShare.ts): the defaults (5 min to the response headers) are fine for a
   // photo but not for MAX digesting a 4 GB upload; bodyTimeout stays an IDLE limit between chunks.
   const timeouts = kind === 'big' ? { headersTimeout: 30 * 60_000, bodyTimeout: 5 * 60_000 } : {};
-  const agent = new Agent({ ...timeouts, connect: proxy ? proxyConnector(proxy) : { ca: MAX_TLS_CA } });
+  const agent = new Agent({ ...timeouts, connect: proxy ? proxyConnector(proxy) : { ca: MAX_TLS_CA, lookup: publicLookup } });
   dispatchers.set(kind, { proxy, agent });
   return agent;
 }
