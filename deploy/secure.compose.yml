@@ -22,6 +22,7 @@ services:
       STICKERS: slim
     volumes:
       - state:/app/.data
+    user: '1000:1000'
     security_opt:
       - no-new-privileges:true
     cap_drop:
