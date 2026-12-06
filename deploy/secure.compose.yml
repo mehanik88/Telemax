@@ -1,0 +1,35 @@
+# Run separately for each user with a unique -p project name and --env-file.
+# This is a preliminary deployment profile, not a fully audited application.
+services:
+  bridge:
+    build:
+      context: ..
+      args:
+        STICKERS: slim
+    restart: unless-stopped
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?required}
+      TARGET_TELEGRAM_GROUP: ${TARGET_TELEGRAM_GROUP:?required}
+      MAX_SESSION_KEY: ${MAX_SESSION_KEY:?required}
+      TELEMETRY: "off"
+      MIRROR_BASE_URL: "off"
+      MAX_HOST_CHECK: enforce
+      FILES: "off"
+      RELAY: admins
+      LOG_LEVEL: error
+      STICKERS: slim
+    volumes:
+      - state:/app/.data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 256
+    mem_limit: 768m
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+volumes:
+  state:
